@@ -26,3 +26,34 @@ test('formatBytes never shows an undefined unit past terabytes', () => {
   assert.equal(UI.formatBytes(3 * 1024 ** 5), '3072 TB');
   assert.ok(!/undefined/.test(UI.formatBytes(1024 ** 6)));
 });
+
+test('the drop zone keeps its highlight while dragging over its own children', () => {
+  const handlers = {};
+  const classes = new Set();
+  const child = {};
+  const zone = {
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+    contains: (node) => node === zone || node === child,
+    addEventListener: (type, fn) => { handlers[type] = fn; },
+  };
+  const input = { addEventListener() {} };
+  const dctx = {
+    document: {
+      readyState: 'complete', querySelector: () => ({}), body: { appendChild() {} },
+      getElementById: (id) => (id === 'zone' ? zone : input),
+    },
+  };
+  vm.runInNewContext(`${src}\nthis.UI = UI;`, dctx);
+  dctx.UI.setupDragDrop('zone', 'input', () => {});
+  const ev = (relatedTarget) => ({ preventDefault() {}, relatedTarget });
+
+  handlers.dragover(ev(null));
+  assert.ok(classes.has('dragover'));
+  handlers.dragleave(ev(child));   // onto the icon inside the zone: still over it
+  assert.ok(classes.has('dragover'));
+  handlers.dragleave(ev({}));      // onto something outside the zone
+  assert.ok(!classes.has('dragover'));
+  handlers.dragover(ev(null));
+  handlers.dragleave(ev(null));    // out of the window
+  assert.ok(!classes.has('dragover'));
+});

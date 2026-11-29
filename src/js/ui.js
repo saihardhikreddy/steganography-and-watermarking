@@ -49,8 +49,12 @@ const UI = (() => {
       zone.classList.add('dragover');
     });
 
+    // dragleave also fires when the pointer moves from the zone onto one of its own children
+    // (the icon, the hint text), which made the highlight flicker off while still over the
+    // zone. Only clear it when the pointer has really left.
     zone.addEventListener('dragleave', (e) => {
       e.preventDefault();
+      if (e.relatedTarget && zone.contains(e.relatedTarget)) return;
       zone.classList.remove('dragover');
     });
 
