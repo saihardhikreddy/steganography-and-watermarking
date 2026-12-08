@@ -102,7 +102,13 @@ No complex dependencies or compilers required. Because this suite uses client-si
 
 ## 🧪 Testing & Verification
 
-The suite includes an automated asset integrity and link verification test runner that validates all HTML modules, internal routing links, script references, and stylesheet paths:
+Unit tests cover RSA, steganography, Web Crypto, storage, watermarking and the UI helpers, and check that the copies the site serves (`src/html/assets/`) match `src/js/`. They need only Node 20 or newer, with nothing to install:
+
+```bash
+npm test
+```
+
+The suite also has an asset integrity and link verification runner that validates all HTML modules, internal routing links, script references, and stylesheet paths:
 
 ```bash
 # Using npm
