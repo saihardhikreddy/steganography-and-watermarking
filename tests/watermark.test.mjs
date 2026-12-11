@@ -47,3 +47,16 @@ test('a line too wide for the image is shrunk to fit between the margins', () =>
     assert.ok(x >= 0 && x + tw <= 640, `${pos}: x=${x}`);
   }
 });
+
+test('on a short image the size is capped to its height', () => {
+  assert.equal(Watermark.fitSize(48, 100, 640, 480), 48);         // plenty of room: unchanged
+  assert.equal(Watermark.fitSize('48', 100, 640, 40), 16);        // 40 - 2 x 12
+  assert.equal(Watermark.fitSize(48, 100, 640, 10), 1);           // never below 1 px
+  assert.equal(Watermark.fitSize(48, 1232, 640), 24);             // no height given: width only
+  // the capped line stays inside the image vertically in every position
+  const size = Watermark.fitSize(48, 100, 640, 40);
+  for (const pos of ['bottom-right', 'bottom-left', 'top-right', 'top-left', 'center']) {
+    const { y } = Watermark.position(pos, 640, 40, 100, size);
+    assert.ok(y - size >= 0 && y <= 40, `${pos}: y=${y}`);
+  }
+});

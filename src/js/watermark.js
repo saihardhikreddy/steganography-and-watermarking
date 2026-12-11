@@ -30,11 +30,16 @@ const Watermark = (() => {
   // to the font size, so a line measured at `size` that is too wide is scaled down to fit
   // between the margins (never below 1 px). Without this, a long watermark on a small image ran
   // off both edges for 'center' and started at a negative x for the right-hand positions.
-  function fitSize(size, textW, canvasW) {
-    const s = Number(size) || 0;
+  // With `canvasH`, the size is also capped to the height between the margins: on a short banner
+  // a 48 px line put the top positions' baseline below the image and the text was cut off.
+  function fitSize(size, textW, canvasW, canvasH) {
+    let s = Number(size) || 0;
+    if (s <= 0) return s;
     const room = canvasW - 2 * MARGIN;
-    if (s <= 0 || textW <= 0 || textW <= room) return s;
-    return Math.max(1, Math.floor(s * Math.max(room, 0) / textW));
+    if (textW > 0 && textW > room) s = Math.max(1, Math.floor(s * Math.max(room, 0) / textW));
+    const h = Number(canvasH);
+    if (h > 0 && s > h - 2 * MARGIN) s = Math.max(1, Math.floor(h - 2 * MARGIN));
+    return s;
   }
 
   return { position, hexToRgb, fitSize };

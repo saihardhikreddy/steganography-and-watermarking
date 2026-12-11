@@ -108,8 +108,8 @@ document.getElementById('applyWm').addEventListener('click', ()=>{
   ctx.font = `${size}px Inter, Arial`; ctx.textBaseline='bottom';
   // apply chosen color with opacity
   const rgb = Watermark.hexToRgb(color) || {r:255,g:255,b:255}; ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${op})`;
-  // Shrink a line too wide for the image so it stays on it.
-  const fitted = Watermark.fitSize(size, ctx.measureText(text).width, c.width);
+  // Shrink a line too wide (or too tall) for the image so it stays on it.
+  const fitted = Watermark.fitSize(size, ctx.measureText(text).width, c.width, c.height);
   ctx.font = `${fitted}px Inter, Arial`;
   const { x, y } = Watermark.position(pos, c.width, c.height, ctx.measureText(text).width, fitted);
   if(text) ctx.fillText(text, x, y);
