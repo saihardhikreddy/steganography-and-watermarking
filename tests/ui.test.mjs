@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // ui.js auto-inits a toast container on load; a tiny document stub lets it run under Node.
 const src = readFileSync(new URL('../src/js/ui.js', import.meta.url), 'utf8');
 const ctx = {
-  document: { readyState: 'complete', querySelector: () => null, createElement: () => ({ className: '', appendChild() {} }), body: { appendChild() {} } },
+  document: { readyState: 'complete', querySelector: () => null, createElement: () => ({ className: '', appendChild() {}, setAttribute() {} }), body: { appendChild() {} } },
 };
 vm.runInNewContext(`${src}\nthis.UI = UI;`, ctx);
 const { UI } = ctx;
@@ -56,4 +56,32 @@ test('the drop zone keeps its highlight while dragging over its own children', (
   handlers.dragover(ev(null));
   handlers.dragleave(ev(null));    // out of the window
   assert.ok(!classes.has('dragover'));
+});
+
+test('toasts are announced to screen readers, errors at once', () => {
+  const made = [];
+  const el = () => {
+    const node = { attrs: {}, children: [], style: {}, setAttribute(k, v) { this.attrs[k] = v; },
+                   appendChild(c) { this.children.push(c); }, remove() {} };
+    made.push(node);
+    return node;
+  };
+  let container = null;
+  const tctx = {
+    setTimeout: () => {},
+    document: {
+      readyState: 'complete', createElement: el,
+      querySelector: () => container,
+      body: { appendChild(n) { container = n; } },
+    },
+  };
+  vm.runInNewContext(`${src}\nthis.UI = UI;`, tctx);
+  assert.equal(container.attrs.role, 'status');
+  assert.equal(container.attrs['aria-live'], 'polite');
+  tctx.UI.showToast('Saved', 'success');
+  tctx.UI.showToast('Decryption failed', 'error');
+  const [ok, err] = container.children;
+  assert.equal(ok.attrs.role, undefined);
+  assert.equal(err.attrs.role, 'alert');
+  assert.equal(err.textContent, 'Decryption failed');
 });

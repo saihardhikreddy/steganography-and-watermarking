@@ -6,6 +6,10 @@ const UI = (() => {
     if (!document.querySelector('.toast-container')) {
       const tc = document.createElement('div');
       tc.className = 'toast-container';
+      // Toasts carry every result and error message on these pages, so screen readers must hear
+      // them: a live region reads each one as it is added, without moving focus.
+      tc.setAttribute('role', 'status');
+      tc.setAttribute('aria-live', 'polite');
       document.body.appendChild(tc);
     }
   }
@@ -16,6 +20,8 @@ const UI = (() => {
     const t = document.createElement('div');
     t.className = `toast ${type}`;
     t.textContent = msg;
+    // Errors interrupt (a failed decryption or extraction shouldn't wait behind other speech).
+    if (type === 'error') t.setAttribute('role', 'alert');
     container.appendChild(t);
     setTimeout(() => {
       t.style.opacity = '0';
