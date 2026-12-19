@@ -87,6 +87,25 @@ const UI = (() => {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
   }
 
+  // --- Copy to clipboard ---
+  // The text of `el` without its Copy button, put on the clipboard. Resolves true when copied.
+  // The pages used to strip the first "Copy" anywhere in the text (also inside a key, should one
+  // contain it) and showed nothing at all when the browser refused: the clipboard API is missing
+  // on plain http:// pages other than localhost, and writeText rejects without permission.
+  function copyText(el) {
+    if (!el) return Promise.resolve(false);
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('button, .copy-btn, [data-copy]').forEach((b) => b.remove());
+    const text = clone.textContent.trim();
+    const clip = typeof navigator !== 'undefined' && navigator.clipboard;
+    const failed = () => {
+      showToast('Could not copy: the browser blocked the clipboard. Select the text and copy it by hand.', 'error');
+      return false;
+    };
+    if (!clip || !clip.writeText) return Promise.resolve(failed());
+    return clip.writeText(text).then(() => true, failed);
+  }
+
   // Auto-init
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initToast);
@@ -94,5 +113,5 @@ const UI = (() => {
     initToast();
   }
 
-  return { showToast, setupDragDrop, formatBytes };
+  return { showToast, setupDragDrop, formatBytes, copyText };
 })();

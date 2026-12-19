@@ -85,3 +85,54 @@ test('toasts are announced to screen readers, errors at once', () => {
   assert.equal(err.attrs.role, 'alert');
   assert.equal(err.textContent, 'Decryption failed');
 });
+
+// A key display: a Copy button followed by the key text. textContent of the clone is whatever is
+// left once the buttons are removed.
+function keyDisplay(buttonText, keyText) {
+  const make = () => {
+    const parts = [{ isButton: true, text: buttonText }, { isButton: false, text: keyText }];
+    return {
+      cloneNode: () => make(),
+      querySelectorAll: () => parts.filter((p) => p.isButton).map((p) => ({ remove: () => parts.splice(parts.indexOf(p), 1) })),
+      get textContent() { return parts.map((p) => p.text).join(''); },
+    };
+  };
+  return make();
+}
+
+function withClipboard(clipboard, fn) {
+  const toasts = [];
+  const c = {
+    navigator: clipboard === undefined ? {} : { clipboard },
+    document: {
+      readyState: 'complete',
+      querySelector: () => ({ appendChild: (t) => toasts.push(t) }),
+      createElement: () => ({ className: '', style: {}, appendChild() {}, setAttribute() {}, remove() {} }),
+      body: { appendChild() {} },
+    },
+    setTimeout: () => {},
+  };
+  vm.runInNewContext(`${src}\nthis.UI = UI;`, c);
+  return fn(c.UI, toasts);
+}
+
+test('copyText copies the key without its button, even right after a copy', async () => {
+  const written = [];
+  await withClipboard({ writeText: async (t) => { written.push(t); } }, async (ui) => {
+    // rsa.html relabels the button "✓ Copied" for 2 s; the old replace('Copy', '') left that in.
+    assert.equal(await ui.copyText(keyDisplay('✓ Copied', '\n-----BEGIN KEY-----\nCopyAB==\n')), true);
+    assert.equal(await ui.copyText(keyDisplay('Copy', 'abc')), true);
+  });
+  assert.deepEqual(written, ['-----BEGIN KEY-----\nCopyAB==', 'abc']);
+});
+
+test('copyText says so when the browser blocks the clipboard', async () => {
+  for (const clip of [undefined, { writeText: () => Promise.reject(new Error('NotAllowedError')) }]) {
+    await withClipboard(clip, async (ui, toasts) => {
+      assert.equal(await ui.copyText(keyDisplay('Copy', 'abc')), false);
+      assert.equal(toasts.length, 1);
+      assert.match(toasts[0].className, /error/);
+      assert.match(toasts[0].textContent, /Could not copy/);
+    });
+  }
+});

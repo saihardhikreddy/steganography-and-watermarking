@@ -311,8 +311,8 @@ document.addEventListener('click', (e) => {
   const targetId = copyBtn.dataset.copy;
   const el = document.getElementById(targetId);
   if (!el) return;
-  const text = el.textContent.replace('Copy', '').trim();
-  navigator.clipboard.writeText(text).then(() => {
+  UI.copyText(el).then((ok) => {
+    if (!ok) return;
     copyBtn.textContent = '✓ Copied';
     UI.showToast('Copied to clipboard', 'success', 1500);
     setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);

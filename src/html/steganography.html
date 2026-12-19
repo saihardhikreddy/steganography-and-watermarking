@@ -317,9 +317,8 @@ document.getElementById('generateBtn').addEventListener('click', () => {
 function copyKeyText(elementId) {
   const el = document.getElementById(elementId);
   if (!el) return;
-  const text = el.textContent.replace('Copy', '').trim();
-  navigator.clipboard.writeText(text).then(() => {
-    UI.showToast('Copied to clipboard', 'success', 1500);
+  UI.copyText(el).then((ok) => {
+    if (ok) UI.showToast('Copied to clipboard', 'success', 1500);
   });
 }
 
