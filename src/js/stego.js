@@ -73,9 +73,14 @@ const Stego = (() => {
     const neededBits = stream.length * 8;
     const maxCapacityBits = (data.length / 4) * 3;
     if (neededBits > maxCapacityBits) {
+      // Say it in bytes, the unit the page shows for capacity. The old "needs 1088 bits" left
+      // people to work out how much shorter the message had to be, and with UTF-8 a character
+      // can be up to 4 bytes, so the character count alone doesn't tell them either.
+      const capacity = calculateCapacityBytes(img.width, img.height);
       return {
         ok: false,
-        reason: `Payload too large. Needs ${neededBits} bits, but image only has ${maxCapacityBits} bits.`
+        reason: `The message is ${payload.length} bytes, but this image can hold at most ${capacity} bytes. ` +
+          `Shorten it by ${payload.length - capacity} byte${payload.length - capacity === 1 ? '' : 's'} or use a larger image.`
       };
     }
 

@@ -58,6 +58,19 @@ test('too long a message is refused', () => {
   const { Stego, canvas } = load();
   const r = Stego.embedData(canvas, image(4, 4, 255), 'x'.repeat(10));
   assert.equal(r.ok, false);
+  // 4 x 4 x 3 = 48 bits, less than the 64-bit header: no room at all.
+  assert.match(r.reason, /10 bytes, but this image can hold at most 0 bytes/);
+});
+
+test('a message of exactly the stated capacity fits, one byte more does not', () => {
+  const { Stego, store, canvas } = load();
+  const cap = Stego.calculateCapacityBytes(10, 10);        // (300 - 64) / 8 = 29
+  assert.equal(cap, 29);
+  assert.equal(Stego.embedData(canvas, image(10, 10, 255), 'y'.repeat(cap)).ok, true);
+  assert.equal(Stego.extractData({ width: 10, height: 10, pixels: store.pixels }), 'y'.repeat(cap));
+  const r = Stego.embedData(canvas, image(10, 10, 255), 'y'.repeat(cap - 1) + 'é');  // é is 2 bytes
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /30 bytes, .* at most 29 bytes\. Shorten it by 1 byte or/);
 });
 
 test('the bit layout stays readable by older versions', () => {
