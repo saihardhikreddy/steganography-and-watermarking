@@ -160,7 +160,7 @@ const RSA = (() => {
   }
 
   /** Convert BigInt → string (via hex → UTF-8) */
-  function bigIntToString(n) {
+  function bigIntToString(n, strict = false) {
     if (n === 0n) return '';                // the empty message, not a NUL character
     let hex = n.toString(16);
     if (hex.length % 2 !== 0) hex = '0' + hex;
@@ -168,7 +168,7 @@ const RSA = (() => {
     for (let i = 0; i < hex.length; i += 2) {
       bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
     }
-    return new TextDecoder().decode(bytes);
+    return new TextDecoder('utf-8', { fatal: strict }).decode(bytes);
   }
 
   /**
@@ -195,9 +195,22 @@ const RSA = (() => {
   function decrypt(ciphertext, privateKey) {
     const n = BigInt(privateKey.n);
     const d = BigInt(privateKey.d);
-    const c = BigInt(ciphertext);
+    // A pasted ciphertext with a stray letter used to fail with BigInt's "Cannot convert ... to
+    // a BigInt"; one from another key (c >= n) or a wrong private key decrypted to garbage text
+    // that was shown as the message. Both are reported as errors now.
+    let c;
+    try {
+      c = BigInt(String(ciphertext).trim());
+    } catch (e) {
+      throw new Error('Ciphertext must be a whole decimal number, as Encrypt produces.');
+    }
+    if (c < 0n || c >= n) throw new Error('Ciphertext is out of range for this key: it was made with a different key.');
     const m = modPow(c, d, n);
-    return bigIntToString(m);
+    try {
+      return bigIntToString(m, true);
+    } catch (e) {
+      throw new Error("Wrong private key or damaged ciphertext: the result isn't valid text.");
+    }
   }
 
   // ─── Hybrid RSA + AES (for arbitrarily large messages) ───

@@ -42,6 +42,22 @@ test('encrypt then decrypt round-trips UTF-8 text', () => {
   }
 });
 
+test('decrypt reports a bad ciphertext or the wrong key instead of showing garbage', () => {
+  const a = RSA.generateKeyPair(512), b = RSA.generateKeyPair(512);
+  const c = RSA.encrypt('meet at noon', a.publicKey);
+  assert.equal(RSA.decrypt(` ${c}\n`, a.privateKey), 'meet at noon');   // pasted with whitespace
+  assert.throws(() => RSA.decrypt(c + 'x', a.privateKey), /whole decimal number/);
+  assert.throws(() => RSA.decrypt('-5', a.privateKey), /out of range/);
+  assert.throws(() => RSA.decrypt(BigInt(a.publicKey.n).toString(), a.privateKey), /out of range/);
+  // Another key pair's private key: almost always not valid UTF-8 (or out of range).
+  let rejected = 0;
+  for (let i = 0; i < 5; i++) {
+    const ci = RSA.encrypt('meet at noon ' + i, a.publicKey);
+    try { RSA.decrypt(ci, b.privateKey); } catch { rejected++; }
+  }
+  assert.ok(rejected >= 4, `only ${rejected} of 5 wrong-key decryptions were refused`);
+});
+
 test('PEM helpers round-trip keys', () => {
   const { publicKey, privateKey } = RSA.generateKeyPair(512);
   assert.deepEqual({ ...RSA.parsePublicKeyPEM(RSA.formatPublicKeyPEM(publicKey)) }, { ...publicKey });
