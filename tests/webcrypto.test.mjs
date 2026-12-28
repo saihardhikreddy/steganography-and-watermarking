@@ -85,3 +85,13 @@ test('RSA and hybrid failures say what went wrong', async () => {
   await assert.rejects(WebCrypto.hybridDecrypt({ ...pkg, iv: undefined }, rsa.privateKey), /iv is missing/);
   await assert.rejects(WebCrypto.hybridDecrypt('text', rsa.privateKey), /Not a hybrid package/);
 });
+
+test('Base64 helpers round-trip every byte value across the 32 KB chunk boundary', () => {
+  for (const n of [0, 1, 0x8000 - 1, 0x8000, 0x8000 + 1, 3 * 0x8000 + 7]) {
+    const bytes = new Uint8Array(n);
+    for (let i = 0; i < n; i++) bytes[i] = (i * 31 + 7) & 0xff;
+    const b64 = WebCrypto.ab2b64(bytes.buffer);
+    assert.equal(b64, Buffer.from(bytes).toString('base64'));
+    assert.deepEqual(new Uint8Array(WebCrypto.b642ab(b64)), bytes);
+  }
+});

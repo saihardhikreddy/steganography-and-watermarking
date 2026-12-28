@@ -37,12 +37,16 @@ const WebCrypto = (() => {
   //  RSA Key Export / Import (PEM format)
   // ═══════════════════════════════════════════════════════════════════════
 
-  /** Convert an ArrayBuffer to a Base64 string */
+  /** Convert an ArrayBuffer to a Base64 string.
+   * 32 KB at a time: one String.fromCharCode per chunk instead of one string append per byte,
+   * which made exporting an encrypted multi-megabyte file crawl. (A single call over the whole
+   * buffer would overflow the call stack, hence the chunks.) */
   function ab2b64(buffer) {
     const bytes = new Uint8Array(buffer);
+    const CHUNK = 0x8000;
     let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    for (let i = 0; i < bytes.byteLength; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
     }
     return btoa(binary);
   }
