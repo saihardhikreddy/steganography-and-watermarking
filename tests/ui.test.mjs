@@ -136,3 +136,52 @@ test('copyText says so when the browser blocks the clipboard', async () => {
     });
   }
 });
+
+test('accepts matches a file against an input accept list', () => {
+  const png = { name: 'cat.PNG', type: 'image/png' };
+  const txt = { name: 'notes.txt', type: 'text/plain' };
+  assert.ok(UI.accepts('image/*', png));
+  assert.ok(!UI.accepts('image/*', txt));
+  assert.ok(UI.accepts('image/png, .jpg', png));
+  assert.ok(UI.accepts('.png', png));            // extensions compare case-insensitively
+  assert.ok(!UI.accepts('image/jpeg', png));
+  assert.ok(UI.accepts('', txt));                 // no accept list: anything goes
+  assert.ok(UI.accepts(null, txt));
+});
+
+test('a dropped file of the wrong type is refused with a message, not silently ignored', () => {
+  const handlers = {};
+  const toasts = [];
+  const zone = { classList: { add() {}, remove() {} }, contains: () => false,
+                 addEventListener: (type, fn) => { handlers[type] = fn; } };
+  const input = { files: 'old', addEventListener: (type, fn) => { handlers['input-' + type] = fn; },
+                  getAttribute: (k) => (k === 'accept' ? 'image/*' : null) };
+  const container = { appendChild: (t) => toasts.push(t) };
+  const dctx = {
+    setTimeout() {},
+    document: {
+      readyState: 'complete', querySelector: () => container, body: { appendChild() {} },
+      createElement: () => ({ className: '', style: {}, setAttribute() {} }),
+      getElementById: (id) => (id === 'zone' ? zone : input),
+    },
+  };
+  vm.runInNewContext(`${src}\nthis.UI = UI;`, dctx);
+  const got = [];
+  dctx.UI.setupDragDrop('zone', 'input', (f) => got.push(f));
+  const drop = (file) => handlers.drop({ preventDefault() {}, dataTransfer: { files: [file] } });
+
+  drop({ name: 'report.pdf', type: 'application/pdf' });
+  assert.equal(got.length, 0);
+  assert.equal(input.files, 'old');               // the input keeps its last good file
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0].textContent, /report\.pdf can't be used here: choose an image/);
+  assert.match(toasts[0].className, /error/);
+
+  const png = { name: 'cat.png', type: 'image/png' };
+  drop(png);
+  assert.deepEqual(got, [png]);
+
+  handlers['input-change']({ target: { files: [{ name: 'a.txt', type: 'text/plain' }] } });
+  assert.equal(got.length, 1);                    // the file dialog's "All files" choice too
+  assert.equal(toasts.length, 2);
+});

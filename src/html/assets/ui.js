@@ -31,11 +31,38 @@ const UI = (() => {
     }, duration);
   }
 
+  // --- File type check ---
+  // Whether `file` matches an <input accept="..."> list ("image/*", "image/png", ".png").
+  // An empty list accepts anything. A drop skips the file dialog's filter, so a text file or a
+  // PDF dropped on an image zone went to an Image() whose onload never fired: nothing happened,
+  // with no message, and the old image stayed in place.
+  function accepts(accept, file) {
+    const tokens = String(accept || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (!tokens.length) return true;
+    const type = String((file && file.type) || '').toLowerCase();
+    const name = String((file && file.name) || '').toLowerCase();
+    return tokens.some((t) => {
+      if (t.startsWith('.')) return name.endsWith(t);
+      if (t.endsWith('/*')) return type.startsWith(t.slice(0, -1));
+      return type === t;
+    });
+  }
+
   // --- Drag and Drop Setup ---
   function setupDragDrop(zoneId, inputId, onFileCallback) {
     const zone = document.getElementById(zoneId);
     const input = document.getElementById(inputId);
     if (!zone || !input) return;
+
+    const accept = (input.getAttribute && input.getAttribute('accept')) || '';
+    const take = (file) => {
+      if (!accepts(accept, file)) {
+        const what = accept.split(',').map((t) => t.trim()).join(', ').replace('image/*', 'an image');
+        showToast(`${file.name || 'That file'} can't be used here: choose ${what}.`, 'error');
+        return;
+      }
+      onFileCallback(file);
+    };
 
     // Click to upload
     zone.addEventListener('click', (e) => {
@@ -45,7 +72,7 @@ const UI = (() => {
     // File input change
     input.addEventListener('change', (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        onFileCallback(e.target.files[0]);
+        take(e.target.files[0]);
       }
     });
 
@@ -68,8 +95,10 @@ const UI = (() => {
       e.preventDefault();
       zone.classList.remove('dragover');
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        if (!accepts(accept, file)) { take(file); return; }  // says why, leaves the input as it was
         input.files = e.dataTransfer.files; // Sync the underlying input
-        onFileCallback(e.dataTransfer.files[0]);
+        onFileCallback(file);
       }
     });
   }
@@ -113,5 +142,5 @@ const UI = (() => {
     initToast();
   }
 
-  return { showToast, setupDragDrop, formatBytes, copyText };
+  return { showToast, setupDragDrop, formatBytes, copyText, accepts };
 })();
